@@ -17,6 +17,32 @@ Linux 側で Python 3 と、使用するマシンで動作する [Darling](https
    ```
    `launchctl list` の出力で PID と終了ステータスを確認します。オンデマンド起動のジョブは PID が空の場合があります。ジョブの登録だけでは変換の成功を確認できません。実験後は `darling shell /bin/launchctl unload` に同じ plist パスを渡すと登録を解除できます。
 
+### 公式 DMG での Converter 単体テスト
+
+x86_64 Linux 用。まず [Darling の公式手順](https://github.com/darlinghq/darling#installing)でホストに対応するランタイムを用意します。Converter は Cocoa / AppKit / Carbon などにもリンクしているので、CLI が起動しても Converter の依存関係が足りるとは限りません。
+
+[Google 公式サイト](https://www.google.co.jp/ime/)から取得した DMG と、Linux の `7z` または `7zz`、`gzip`、`file`、Python 3 を用意します。DMG のマウント、インストーラの実行、GoogleUpdater の導入は不要です。
+
+```sh
+./scripts/extract-converter.sh ~/Downloads/GoogleJapaneseInput.dmg ./converter-payload
+export DPREFIX="$(mktemp -d "$HOME/.gimemx-darling.XXXXXXXX")"
+python3 gimemx.py check
+```
+
+`Darwin` が返った場合だけ、同じシェル・同じ専用 prefix で続けます。既存の Darling 環境や普段の IME には入れません。
+
+```sh
+cp -a ./converter-payload/Library "$DPREFIX/"
+label=com.google.inputmethod.Japanese.Converter
+job="/Library/LaunchAgents/$label.plist"
+python3 gimemx.py start "$job" "$label"
+darling shell /bin/launchctl list "$label"
+```
+
+起動できたら、PID が継続して存在するか確認します。試験後は `darling shell /bin/launchctl unload "$job"` で登録解除できます。起動と、日本語変換を返すことは別の合格条件です。
+
+実測: Google 日本語入力 3.34.6260 (build 3.34.6260.1) の公式 DMG から x86_64 / arm64 の Converter と `com.google.inputmethod.Japanese.Converter.session` を確認しました。クラウドでは独立 prefix でも Darling の UTS / IPC namespace 作成が拒否されるため、Converter のプロセス起動と変換応答は未確認です。次は対応する実機 Linux の Darling で上の手順を実行します。
+
 ## 変換 IPC
 
 gimex は Wine 内のクライアントから Windows の名前付きパイプに接続します。公開版 Mozc の [macOS 用 IPC 実装](https://github.com/google/mozc/blob/master/src/ipc/mach_ipc.cc) は launchd のサービスを検索し、Mach メッセージを送ります。公式版の IPC を確認できたら、Darling 内に macOS 用クライアントを置き、Linux 側と標準入出力で変換要求を中継する構成を検証します。現段階の CLI はジョブの調査と起動確認までを扱います。

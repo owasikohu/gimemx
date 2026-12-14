@@ -31,6 +31,16 @@ def guest(*argv, timeout):
     subprocess.run(["darling", "shell", *argv], check=True, timeout=timeout)
 
 
+def check(timeout):
+    result = subprocess.run(
+        ["darling", "shell", "/usr/bin/uname", "-s"],
+        check=True, timeout=timeout, text=True, stdout=subprocess.PIPE,
+    )
+    if result.stdout.strip() != "Darwin":
+        raise ValueError(f"expected Darwin, got {result.stdout.strip()!r}")
+    print("Darwin")
+
+
 def start(plist, label, timeout):
     # Darling's shell accepts a command line. Restrict guest parameters to
     # characters that do not require shell escaping.
@@ -64,7 +74,7 @@ def main():
         if args.command == "inspect":
             inspect(args.root)
         elif args.command == "check":
-            guest("/usr/bin/uname", "-s", timeout=args.timeout)
+            check(args.timeout)
         else:
             start(args.plist, args.label, args.timeout)
     except FileNotFoundError as exc:
