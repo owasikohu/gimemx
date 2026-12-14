@@ -1,0 +1,6 @@
+services:
+  mozc-demo:
+    build: .
+    init: true
+    ports:
+      - "127.0.0.1:${GIMEMX_PORT:-6080}:6080"
